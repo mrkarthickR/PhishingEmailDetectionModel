@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced NLP Phishing Detection System</title>
+    <style>
+        :root {
+            --bg-deep: #0b0f19;
+            --bg-card: #141b2d;
+            --bg-field: #0d1220;
+            --accent: #2563eb;
+            --border-color: #1e293b;
+            --text-main: #f1f5f9;
+            --text-muted: #64748b;
+            --danger: #ef4444;
+            --success: #22c55e;
+            --warning: #f59e0b;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-deep);
+            color: var(--text-main);
+            padding: 2rem;
+            display: flex;
+            justify-content: center;
+            position: relative;
+        }
+
+        .layout-container {
+            max-width: 1200px;
+            width: 100%;
+            display: grid;
+            grid-template-columns: 1.1fr 0.9fr;
+            gap: 2rem;
+        }
+
+        @media (max-width: 968px) {
+            .layout-container { grid-template-columns: 1fr; }
+        }
+
+        header {
+            grid-column: 1 / -1;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 1.25rem;
+        }
+
+        header h1 {
+            font-size: 1.75rem;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            margin-bottom: 0.25rem;
+        }
+
+        header p {
+            color: var(--text-muted);
+            font-size: 0.95rem;
+        }
+
+        .panel-card {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.25rem;
+        }
+
+        .panel-title {
+            font-size: 1.15rem;
+            font-weight: 700;
+            color: var(--text-main);
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 0.75rem;
+        }
+
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        label {
+            font-size: 0.8rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+        }
+
+        select, textarea, input[type="range"] {
+            width: 100%;
+            background-color: var(--bg-field);
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            padding: 0.75rem;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        select:focus, textarea:focus {
+            border-color: var(--accent);
+        }
+
+        textarea {
+            height: 160px;
+            font-family: monospace;
+            line-height: 1.5;
+            resize: vertical;
+        }
+
+        .slider-flex {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .slider-badge {
+            font-size: 1rem;
+            font-weight: 700;
+            font-family: monospace;
+            color: var(--accent);
+            background: rgba(37, 99, 235, 0.1);
+            padding: 0.25rem 0.5rem;
+            border-radius: 6px;
+            min-width: 50px;
+            text-align: center;
+        }
+
+        .verdict-banner {
+            padding: 1rem;
+            border-radius: 8px;
+            font-weight: 700;
+            font-size: 1.1rem;
+            text-align: center;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            transition: all 0.2s ease;
+        }
+
+        .verdict-phishing {
+            background-color: rgba(239, 68, 68, 0.15);
+            color: var(--danger);
+            border: 1px solid rgba(239, 68, 68, 0.4);
+        }
+
+        .verdict-safe {
+            background-color: rgba(34, 197, 94, 0.15);
+            color: var(--success);
+            border: 1px solid rgba(34, 197, 94, 0.4);
+        }
+
+        .metric-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.65rem 0;
+            border-bottom: 1px dashed var(--border-color);
+        }
+
+        .metric-row:last-of-type {
+            border-bottom: none;
+        }
+
+        .metric-val {
+            font-weight: 700;
+            font-family: monospace;
+        }
+
+        .token-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+
+        .token-tag {
+            font-size: 0.8rem;
+            font-weight: 500;
+            padding: 0.3rem 0.6rem;
+            border-radius: 6px;
+            background-color: #1e293b;
+            border: 1px solid var(--border-color);
+        }
+
+        .token-tag.threat {
+            background-color: rgba(245, 158, 11, 0.1);
+            color: var(--warning);
+            border-color: rgba(245, 158, 11, 0.3);
+        }
+
+        .matrix-layout {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 0.5rem;
+            margin-top: 0.25rem;
+        }
+
+        .matrix-tile {
+            background-color: var(--bg-field);
+            border: 1px solid var(--border-color);
+            padding: 0.85rem;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .matrix-num {
+            font-size: 1.5rem;
+            font-weight: 800;
+            font-family: monospace;
+            margin-bottom: 0.15rem;
+        }
+
+        .matrix-lbl {
+            font-size: 0.7rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            color: var(--text-muted);
+        }
+
+        /* Modal Overlay Background */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(5, 7, 12, 0.85);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            opacity: 1;
+            transition: opacity 0.3s ease;
+        }
+
+        /* Modal Box Design */
+        .modal-box {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 2rem;
+            max-width: 650px;
+            width: 92%;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
+            display: flex;
+            flex-direction: column;
+            gap: 1.25rem;
+        }
+
+        .modal-header {
+            font-size: 1.4rem;
+            font-weight: 800;
+            color: var(--danger);
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 0.5rem;
+        }
+
+        .modal-body {
+            font-size: 0.95rem;
+            line-height: 1.6;
+            color: var(--text-main);
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .modal-body strong {
+            color: var(--warning);
+        }
+
+        .visual-examples {
+            background-color: rgba(239, 68, 68, 0.05);
+            border: 1px dashed rgba(239, 68, 68, 0.3);
+            padding: 1rem;
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+
+        .example-item {
+            font-size: 0.88rem;
+        }
+
+        .tool-reference {
+            background-color: var(--bg-field);
+            border-left: 4px solid var(--accent);
+            padding: 0.75rem 1rem;
+            border-radius: 0 8px 8px 0;
+            font-size: 0.85rem;
+        }
+
+        .tool-title {
+            font-weight: 700;
+            color: var(--text-main);
+            margin-bottom: 0.25rem;
+        }
+
+        .modal-btn {
+            background-color: var(--accent);
+            color: #fff;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            font-size: 0.95rem;
+            font-weight: 700;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            align-self: flex-end;
+        }
+
+        .modal-btn:hover {
+            background-color: #1d4ed8;
+        }
+    </style>
+</head>
+<body>
+
+<!-- Introduction Popup Modal -->
+<div class="modal-overlay" id="intro-modal">
+    <div class="modal-box">
+      <h2> Thiranex Phishing Email Detection Model  TASK : MrKarthick </h2>
+      <hr color="green">
+      <b><i> <marquee direction="right"> Cyber Security </marquee> </b>
+      <br></i>
+      
+        <div class="modal-header">⚠️ What is a Phishing Attack?</div>
+        <div class="modal-body">
+          
+            <p>A <strong>phishing attack</strong> is a trick where scammers pretend to be someone you trust (like your bank, a favorite website, or your boss) to steal your private details.</p>
+            <p>They often send fake emails, text messages, or set up lookalike websites to scare or rush you into typing your passwords, giving up credit card numbers, or downloading dangerous software.</p>
+            
+            <!-- Real-world Examples / Detections Reference Box -->
+            <div class="visual-examples">
+                <div class="tool-title" style="color: var(--danger);">👀 Examples of Attacks & Automated Detection:</div>
+                <div class="example-item">
+                    • <strong>Browser Blocks:</strong> Modern security systems detect malicious sites automatically. As seen in <strong>image_a1638e.png</strong>, browsers throw a bright red warning screen reading "Phishing attack ahead" when an unsafe page is encountered to intercept attackers trying to harvest data.
+                </div>
+                <div class="example-item">
+                    • <strong>Deceptive Security Alerts:</strong> Scammers frequently use fake security warnings to create panic. For example, in <strong>image_a16465.jpg</strong>, a fraudulent email disguised with a title like "Dangerous email Detection" attempts to force the recipient into clicking a misleading action link to restore access.
+                </div>
+            </div>
+
+            <div class="tool-reference">
+                <div class="tool-title">🛠️ Common Tools Studied by Security Experts:</div>
+                <p>• <strong>Social Engineering Toolkit (SET) on Kali Linux:</strong> A popular tool used by professionals to test if employees will fall for fake emails or websites.</p>
+                <p>• <strong>Zphisher:</strong> An automated tool often analyzed by defense systems because it can instantly generate fake login pages for common platforms.</p>
+            </div>
+        </div>
+        <button class="modal-btn" onclick="closeIntroModal()"> ᯓ➤ Next Explore Pipelin ──.✦ </button>
+    </div>
+</div>
+
+<div class="layout-container">
+    <header>
+        <h1>NLP-Enhanced Phishing Detection Pipeline</h1>
+        <p>Project Phase Reference Engine: Combining Semantic Heuristics and Feature Vector Descriptors.</p>
+    </header>
+
+    <!-- Pipeline Interface Controls -->
+    <div class="panel-card">
+        <div class="panel-title">Model Pipeline Configuration</div>
+
+        <div class="input-group">
+            <label for="sample-select">Load Labeled Evaluation Corpus</label>
+            <select id="sample-select" onchange="loadSelectedSample()">
+                <option value="item1">🚨 Phishing: Urgent Domain Validation Attack</option>
+                <option value="item2">🚨 Phishing: Lookalike Credential Extractor</option>
+                <option value="item3">🚨 Phishing: Suspicious Financial Reward Vector</option>
+                <option value="item4">✅ Safe: Internal Engineering Synchronization</option>
+                <option value="item5">✅ Safe: Operational Consulting Invoices</option>
+            </select>
+        </div>
+
+        <div class="input-group">
+            <label for="raw-payload">Raw Text Body Stream</label>
+            <textarea id="raw-payload" oninput="runProcessingPipeline()"></textarea>
+        </div>
+
+        <div class="input-group">
+            <label for="alpha-threshold">Classification Cutoff Alpha Threshold</label>
+            <div class="slider-flex">
+                <input type="range" id="alpha-threshold" min="0.1" max="0.9" step="0.05" value="0.50" oninput="modifyAlphaThreshold(this.value)">
+                <span id="alpha-reporter" class="slider-badge">0.50</span>
+            </div>
+        </div>
+    </div>
+
+    
+    <div class="panel-card">
+        <div class="panel-title">Feature Arrays & Core Diagnostics</div>
+
+        <div class="input-group">
+            <label>Evaluated Decision Output</label>
+            <div id="verdict-banner" class="verdict-banner">---</div>
+        </div>
+
+        <div>
+            <label style="margin-bottom: 0.25rem; display:block;">Extracted Matrix Vector Blocks</label>
+            <div class="metric-row">
+                <span>Hyperlink Counter Flag ($X_{urls}$)</span>
+                <span id="v-links" class="metric-val">0</span>
+            </div>
+            <div class="metric-row">
+                <span>Insecure Connection Element ($X_{http\_flag}$)</span>
+                <span id="v-proto" class="metric-val">0</span>
+            </div>
+            <div class="metric-row">
+                <span>Phishing Threat Index Probability ($P_{threat}$)</span>
+                <span id="v-probability" class="metric-val">0%</span>
+            </div>
+        </div>
+
+        <div class="input-group">
+            <label>NLP Lemma / Token Analysis</label>
+            <div id="token-space" class="token-container"></div>
+        </div>
+
+        <div style="border-top: 1px solid var(--border-color); padding-top: 1rem;">
+            <div class="metric-row" style="border: none; padding-top: 0;">
+                <label style="color: var(--text-main); font-size: 0.9rem;">Global Dataset Test Accuracy</label>
+                <span id="global-acc" style="font-size: 1.25rem; font-weight: 800; color: var(--accent);">0%</span>
+            </div>
+
+            <label style="margin-top: 0.25rem; display: block;">Validation Confusion Matrix</label>
+            <div class="matrix-layout">
+                <div class="matrix-tile">
+                    <div id="mt-tp" class="matrix-num" style="color: var(--danger);">0</div>
+                    <div class="matrix-lbl">True Pos (TP)</div>
+                </div>
+                <div class="matrix-tile">
+                    <div id="mt-fp" class="matrix-num" style="color: var(--warning);">0</div>
+                    <div class="matrix-lbl">False Pos (FP)</div>
+                </div>
+                <div class="matrix-tile">
+                    <div id="mt-fn" class="matrix-num" style="color: var(--warning);">0</div>
+                    <div class="matrix-lbl">False Neg (FN)</div>
+                </div>
+                <div class="matrix-tile">
+                    <div id="mt-tn" class="matrix-num" style="color: var(--success);">0</div>
+                    <div class="matrix-lbl">True Neg (TN)</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Modal Interaction Control
+    function closeIntroModal() {
+        document.getElementById("intro-modal").style.opacity = "0";
+        setTimeout(() => {
+            document.getElementById("intro-modal").style.display = "none";
+        }, 300);
+    }
+
+    const modelEvaluationCorpus = [
+        { text: "Dear customer, please login to verify your bank account immediately at http://secure-bank-login.net", label: 1 },
+        { text: "URGENT: Your cloud storage password expires in 24 hours. Click here to reset: https://reset-auth.org", label: 1 },
+        { text: "Your Netflix subscription payment failed. Update your credit card details now at http://billing-check.com", label: 1 },
+        { text: "Congratulations! You won a $1000 Walmart gift card. Claim your prize now at www.free-deals.biz", label: 1 },
+        { text: "Update your security credentials instantly or your account will face strict termination.", label: 1 },
+        { text: "Hey mate, are we still meeting for lunch today at the cafeteria? Let me know.", label: 0 },
+        { text: "Attached is the weekly project update report. Let me know if you have any questions.", label: 0 },
+        { text: "Hi Team, please find the updated onboarding documentation attached in the thread.", label: 0 },
+        { text: "Don't forget tomorrow is a casual dress day at the office. See you all there!", label: 0 },
+        { text: "Please review the updated consulting invoice documentation attached below.", label: 0 }
+    ];
+
+    const dataPresets = {
+        item1: "Dear Customer,\n\nWe detected an unverified security access attempt regarding your credit files. Please login to verify your identity immediately at http://secure-profile-login.net to prevent asset suspension.\n\nOperations Desk",
+        item2: "URGENT WARNING:\n\nYour corporate enterprise single sign-on access parameters expire within 24 hours. You are required to update your authorization properties instantly. Reset credentials at: https://corp-auth-portal.com",
+        item3: "Congratulations! \n\nYour email profile has been chosen as our high-tier consumer winner! Claim your exclusive $1000 Amazon shopping gift card reward code directly via checking: www.rewards-prizes.biz",
+        item4: "Hi Team,\n\nAre we still confirmed for our code implementation sprint synchronization tomorrow afternoon at 2 PM? Please inspect the current staging repository files before joining.\n\nBest regards.",
+        item5: "Hello Team,\n\nI have successfully finalized the formatting parameters for our monthly consulting invoices and operational summaries. Everything is attached below for verification.\n\nSincerely."
+    };
+
+    let decisionThresholdAlpha = 0.50;
+
+    function evaluateFeatures(rawInputString) {
+        const standardText = String(rawInputString || '').toLowerCase();
+        const extractedUrls = (standardText.match(/https?:\/\/[^\s]+/g) || []).length + (standardText.match(/www\.[^\s]+/g) || []).length;
+        const insecureHttpFlag = standardText.includes('http://') ? 1 : 0;
+        let mathematicalVectorScore = 0.05;
+
+        if (/urgent|immediately|expires|action required|critical/i.test(standardText)) mathematicalVectorScore += 0.35;
+        if (/verify|login|credentials|password|update your/i.test(standardText)) mathematicalVectorScore += 0.25;
+        if (/customer|winner|gift card|claim/i.test(standardText)) mathematicalVectorScore += 0.20;
+        if (extractedUrls > 0) mathematicalVectorScore += 0.10;
+        if (insecureHttpFlag === 1) mathematicalVectorScore += 0.15;
+        if (/team|sync|attached|meeting|lunch|invoices/i.test(standardText)) mathematicalVectorScore -= 0.25;
+
+        const computedProbability = Math.max(0, Math.min(1, mathematicalVectorScore));
+        return {
+            probability: computedProbability,
+            features: { links: extractedUrls, insecureHttp: insecureHttpFlag }
+        };
+    }
+
+    function processTokenTags(rawInputString) {
+        const standardText = String(rawInputString || '').toLowerCase();
+        const arrayTokens = [];
+
+        if (/urgent|immediately|expires/i.test(standardText)) arrayTokens.push({ label: "Urgency Weight Metric", isThreat: true });
+        if (/login|verify|credentials/i.test(standardText)) arrayTokens.push({ label: "Harvesting Token Detected", isThreat: true });
+        if (standardText.includes('http://')) arrayTokens.push({ label: "Insecure Link Protocol", isThreat: true });
+        if (/customer|winner|gift card/i.test(standardText)) arrayTokens.push({ label: "Generic Trailing Pattern", isThreat: true });
+        if (/attached|team|sync/i.test(standardText)) arrayTokens.push({ label: "Safe Institutional Context", isThreat: false });
+
+        if (arrayTokens.length === 0) arrayTokens.push({ label: "Neutral Structural Balance", isThreat: false });
+        return arrayTokens;
+    }
+
+    function runProcessingPipeline() {
+        const payloadInput = document.getElementById("raw-payload").value;
+        const analysis = evaluateFeatures(payloadInput);
+        
+        document.getElementById("v-links").innerText = analysis.features.links;
+        document.getElementById("v-proto").innerText = analysis.features.insecureHttp;
+        document.getElementById("v-probability").innerText = (analysis.probability * 100).toFixed(0) + "%";
+
+        const targetBanner = document.getElementById("verdict-banner");
+        if (analysis.probability >= decisionThresholdAlpha) {
+            targetBanner.innerText = "🚨 Classified Result: Phishing Threat";
+            targetBanner.className = "verdict-banner verdict-phishing";
+        } else {
+            targetBanner.innerText = "✅ Classified Result: Safe Document";
+            targetBanner.className = "verdict-banner verdict-safe";
+        }
+
+        const tokenDisplaySpace = document.getElementById("token-space");
+        tokenDisplaySpace.innerHTML = "";
+        processTokenTags(payloadInput).forEach(tok => {
+            const spanNode = document.createElement("span");
+            spanNode.className = `token-tag ${tok.isThreat ? 'threat' : ''}`;
+            spanNode.innerText = tok.label;
+            tokenDisplaySpace.appendChild(spanNode);
+        });
+
+        runMatrixCrossValidation();
+    }
+
+    function runMatrixCrossValidation() {
+        let tp = 0, fp = 0, tn = 0, fn = 0;
+
+        modelEvaluationCorpus.forEach(sampleItem => {
+            const output = evaluateFeatures(sampleItem.text);
+            const classPrediction = output.probability >= decisionThresholdAlpha ? 1 : 0;
+            const targetGroundTruth = sampleItem.label;
+
+            if (classPrediction === 1 && targetGroundTruth === 1) tp++;
+            else if (classPrediction === 1 && targetGroundTruth === 0) fp++;
+            else if (classPrediction === 0 && targetGroundTruth === 0) tn++;
+            else if (classPrediction === 0 && targetGroundTruth === 1) fn++;
+        });
+
+        const computedAccuracyMetric = ((tp + tn) / modelEvaluationCorpus.length) * 100;
+
+        document.getElementById("global-acc").innerText = computedAccuracyMetric.toFixed(0) + "%";
+        document.getElementById("mt-tp").innerText = tp;
+        document.getElementById("mt-fp").innerText = fp;
+        document.getElementById("mt-fn").innerText = fn;
+        document.getElementById("mt-tn").innerText = tn;
+    }
+
+    function loadSelectedSample() {
+        const selectionKey = document.getElementById("sample-select").value;
+        document.getElementById("raw-payload").value = dataPresets[selectionKey];
+        runProcessingPipeline();
+    }
+
+    function modifyAlphaThreshold(sliderValue) {
+        decisionThresholdAlpha = parseFloat(sliderValue);
+        document.getElementById("alpha-reporter").innerText = sliderValue;
+        runProcessingPipeline();
+    }
+
+    window.onload = function() {
+        loadSelectedSample();
+    };
+</script>
+</body>
+</html>
